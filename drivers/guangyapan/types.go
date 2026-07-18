@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"github.com/OpenListTeam/OpenList/v4/internal/model"
+	"github.com/OpenListTeam/OpenList/v4/pkg/cron"
 )
 
 type GuangyaPan struct {
@@ -12,6 +13,7 @@ type GuangyaPan struct {
 	Addition
 
 	refreshMu sync.Mutex
+	cron      *cron.Cron
 }
 
 type responseEnvelope struct {

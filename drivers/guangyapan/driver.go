@@ -8,7 +8,9 @@ import (
 	"github.com/OpenListTeam/OpenList/v4/internal/model"
 	"github.com/OpenListTeam/OpenList/v4/internal/op"
 	streamPkg "github.com/OpenListTeam/OpenList/v4/internal/stream"
+	"github.com/OpenListTeam/OpenList/v4/pkg/cron"
 	hash_extend "github.com/OpenListTeam/OpenList/v4/pkg/utils/hash"
+	log "github.com/sirupsen/logrus"
 )
 
 func (d *GuangyaPan) Config() driver.Config {
@@ -33,7 +35,10 @@ func (d *GuangyaPan) Init(ctx context.Context) error {
 		return err
 	}
 
-	if err := d.ensureAccessToken(ctx); err != nil {
+	// 强制用当前配置的 refresh_token 换取 access_token，避免切换 client_id /
+	// refresh_token（如从 app 切到 web）后仍复用旧身份缓存的 access_token
+	//（旧 app 身份签发的下载直链不带文件名）。
+	if err := d.forceRefreshToken(ctx); err != nil {
 		return err
 	}
 	if _, err := d.listPage(ctx, d.RootFolderID, 0, 1); err != nil {
@@ -42,10 +47,26 @@ func (d *GuangyaPan) Init(ctx context.Context) error {
 	if d.ID != 0 {
 		op.MustSaveDriverStorage(d)
 	}
+
+	// 后台定时保活：光鸭 refresh_token 存于服务端 Redis 且有过期时间，
+	// 长时间不刷新会过期（刷新接口报 400 invalid_grant）。运行期间定时续期以尽量持久。
+	if d.cron != nil {
+		d.cron.Stop()
+	}
+	d.cron = cron.NewCron(time.Hour)
+	d.cron.Do(func() {
+		if err := d.forceRefreshToken(context.Background()); err != nil {
+			log.Errorf("[guangyapan] background token keep-alive failed: %+v", err)
+		}
+	})
 	return nil
 }
 
 func (d *GuangyaPan) Drop(ctx context.Context) error {
+	if d.cron != nil {
+		d.cron.Stop()
+		d.cron = nil
+	}
 	return nil
 }
 

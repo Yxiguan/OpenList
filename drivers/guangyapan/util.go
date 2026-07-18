@@ -152,7 +152,23 @@ func (d *GuangyaPan) refreshAccessToken(ctx context.Context) error {
 	if !d.tokenExpired() {
 		return nil
 	}
+	return d.doRefreshToken(ctx)
+}
 
+// forceRefreshToken 无条件用当前配置的 refresh_token 换取新的 access_token。
+// 两个用途：
+//  1. Init 时强制刷新：确保切换 client_id / refresh_token（如从 app 切到 web）后
+//     立即改用新身份，而非复用旧 access_token —— 旧 app 身份签发的下载直链不带文件名。
+//  2. 后台定时保活：光鸭 refresh_token 存于服务端 Redis 且有过期时间，长时间不刷新
+//     会过期（刷新接口报 400 invalid_grant / "redis: nil"），定时续期以尽量持久。
+func (d *GuangyaPan) forceRefreshToken(ctx context.Context) error {
+	d.refreshMu.Lock()
+	defer d.refreshMu.Unlock()
+	return d.doRefreshToken(ctx)
+}
+
+// doRefreshToken 执行实际的刷新逻辑，调用方必须已持有 d.refreshMu。
+func (d *GuangyaPan) doRefreshToken(ctx context.Context) error {
 	if strings.TrimSpace(d.RefreshToken) == "" {
 		return fmt.Errorf("missing refresh token")
 	}
