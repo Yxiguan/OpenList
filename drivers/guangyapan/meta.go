@@ -19,6 +19,7 @@ type Addition struct {
 var config = driver.Config{
 	Name:              "GuangYaPan",
 	DefaultRoot:       "",
+	LocalSort:         true,
 	CheckStatus:       true,
 	NoOverwriteUpload: true,
 }
