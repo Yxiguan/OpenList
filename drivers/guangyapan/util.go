@@ -312,11 +312,20 @@ func (d *GuangyaPan) listPage(ctx context.Context, parentID string, page int, pa
 }
 
 func (d *GuangyaPan) getDownloadURL(ctx context.Context, fileID string) (*downloadData, error) {
-	var data downloadData
-	_, err := d.apiPost(ctx, "/nd.bizuserres.s/v1/get_res_download_url", base.Json{
-		"fileId": fileID,
-	}, &data)
+	mode, err := d.normalizeUserAgentMode()
 	if err != nil {
+		return nil, err
+	}
+
+	path := "/nd.bizuserres.s/v1/get_res_download_url"
+	body := base.Json{"fileId": fileID}
+	if mode == guangyaUAApp {
+		path = "/userres/v1/get_res_download_url"
+		body["requestId"] = ""
+	}
+
+	var data downloadData
+	if _, err := d.apiPost(ctx, path, body, &data); err != nil {
 		return nil, err
 	}
 	return &data, nil

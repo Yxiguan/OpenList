@@ -53,9 +53,10 @@ type fileInfo struct {
 }
 
 type downloadData struct {
-	SignedURL   string `json:"signedURL"`
-	URLDuration int64  `json:"urlDuration"`
-	RequestID   string `json:"requestId"`
+	SignedURL        string `json:"signedURL"`
+	URLDuration      int64  `json:"urlDuration"`
+	SpeedupSignature string `json:"speedupSignature"`
+	RequestID        string `json:"requestId"`
 }
 
 type taskStatusData struct {
