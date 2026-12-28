@@ -34,7 +34,7 @@ const (
 	sdkVersion       = "9.0.2"
 	protocolVersion  = "301"
 	clientVersion    = "0.0.1"
-	defaultPageSize  = 200
+	defaultPageSize  = 100
 	guangyaUAApp     = "app"
 	guangyaUAWeb     = "web"
 	androidUserAgent = "Dalvik/2.1.0 (Linux; U; Android 13; 23013RK75C Build/TKQ1.221114.001)"

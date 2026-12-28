@@ -2,6 +2,7 @@ package guangyapan
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/OpenListTeam/OpenList/v4/internal/driver"
@@ -81,9 +82,10 @@ func (d *GuangyaPan) GetRoot(ctx context.Context) (model.Obj, error) {
 }
 
 func (d *GuangyaPan) List(ctx context.Context, dir model.Obj, args model.ListArgs) ([]model.Obj, error) {
-	page := 0
 	result := make([]model.Obj, 0, defaultPageSize)
-	for {
+	seen := make(map[string]struct{})
+	total := 0
+	for page := 0; ; page++ {
 		data, err := d.listPage(ctx, dir.GetID(), page, defaultPageSize)
 		if err != nil {
 			return nil, err
@@ -91,11 +93,26 @@ func (d *GuangyaPan) List(ctx context.Context, dir model.Obj, args model.ListArg
 		if len(data.List) == 0 {
 			break
 		}
+		before := len(result)
 		for _, item := range data.List {
+			if _, ok := seen[item.FileID]; ok {
+				continue
+			}
+			seen[item.FileID] = struct{}{}
 			result = append(result, fileToObj(item, dir.GetPath()))
 		}
-		page++
-		if len(data.List) < defaultPageSize || len(result) >= data.Total {
+		if len(result) == before {
+			return nil, fmt.Errorf("guangyapan: no new entries on page %d", page)
+		}
+
+		// 服务端可能限制每页条数，有总数时不能用本页不足 pageSize 判断结束。
+		if data.Total > 0 {
+			total = data.Total
+		}
+		if total > 0 && len(result) >= total {
+			break
+		}
+		if total == 0 && len(data.List) < defaultPageSize {
 			break
 		}
 	}
